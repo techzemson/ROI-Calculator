@@ -3,7 +3,10 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { ROIData, ROIResult } from "../types";
 
 export const getAIAnalysis = async (data: ROIData, result: ROIResult) => {
-  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  const apiKey = process.env.API_KEY;
+  if (!apiKey) throw new Error("API Key is missing");
+
+  const ai = new GoogleGenAI({ apiKey });
   
   const prompt = `Analyze this ROI calculation for a ${data.industry} project.
   Context: ${data.context}
@@ -14,7 +17,7 @@ export const getAIAnalysis = async (data: ROIData, result: ROIResult) => {
   Net Profit: ${data.currency} ${result.netProfit.toFixed(2)}
   Break-even Period: ${result.breakEvenMonths.toFixed(1)} months
   
-  Provide a detailed business analysis.`;
+  Provide a detailed business analysis in JSON format following the requested schema.`;
 
   const response = await ai.models.generateContent({
     model: "gemini-3-flash-preview",
@@ -35,5 +38,13 @@ export const getAIAnalysis = async (data: ROIData, result: ROIResult) => {
     }
   });
 
-  return JSON.parse(response.text);
+  const text = response.text;
+  if (!text) throw new Error("Empty response from AI service");
+  
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    console.error("Failed to parse AI response:", text);
+    throw new Error("Invalid AI response format");
+  }
 };
